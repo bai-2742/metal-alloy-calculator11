@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alloy Composition Control System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top"><div class="brand">AC<span>CS</span></div><div><div class="eyebrow">MELTING & CASTING TOOL</div><h1>Alloy Composition<br>Control System</h1><p>Calculate precise charge quantities for your target alloy.</p></div></header>
+<main>
+  <section class="intro"><div><span class="pill">MATERIAL BALANCE CALCULATOR</span><h2>Prepare your melting charge</h2><p>Enter your base metal, target composition and melt weight. The Python engine calculates the required charge materials.</p></div><div class="symbol">Al<br><small>Si · Cu · Mg</small></div></section>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="panel">
+    <div class="section-title"><span>01</span><div><h3>Base metal information</h3><p>Specify the base material and its purity.</p></div></div>
+    <div class="fields two"><label>Base metal symbol<input name="base" placeholder="e.g. Al" value="{{ form.get('base','Al') }}" required></label><label>Base metal purity (wt.%)<input type="number" name="purity" min="0.01" max="100" step="any" value="{{ form.get('purity','99.7') }}" required></label></div>
+    <div class="section-title"><span>02</span><div><h3>Target alloy composition</h3><p>One element per line, using Element=percentage.</p></div></div>
+    <label>Required alloying elements<textarea name="targets" rows="4" placeholder="Si=7&#10;Cu=3" required>{{ form.get('targets','Si=7\nCu=3') }}</textarea></label>
+    <div class="hint">Example: <b>Si=7</b> means 7 wt.% silicon. Remaining percentage is nominal base metal.</div>
+    <div class="section-title"><span>03</span><div><h3>Melt weight</h3><p>Enter the total required charge weight in grams.</p></div></div>
+    <label>Total melt weight (grams)<input type="number" name="total_mass" min="0.01" step="any" value="{{ form.get('total_mass','1000') }}" required></label>
+    <div class="section-title"><span>04</span><div><h3>Master alloy selection</h3><p>Let the system find a valid combination or choose alloys yourself.</p></div></div>
+    <div class="mode"><label class="choice"><input type="radio" name="mode" value="auto" {% if form.get('mode','auto') == 'auto' %}checked{% endif %} onchange="toggleManual()"><span><b>Automatic suggestion</b><small>Find a valid combination automatically.</small></span></label><label class="choice"><input type="radio" name="mode" value="manual" {% if form.get('mode') == 'manual' %}checked{% endif %} onchange="toggleManual()"><span><b>Manual selection</b><small>Select the master alloys yourself.</small></span></label></div>
+    <div id="manual" class="manual"><label>Choose master alloys (select one per target element)<select name="alloys" multiple size="6">{% for name, comp in alloys.items() %}<option value="{{ name }}" {% if name in form.getlist('alloys') %}selected{% endif %}>{{ name }} — {% for e,p in comp.items() %}{{e}} {{p|round(2)}}% {% endfor %}</option>{% endfor %}</select></label><small>On a computer use Ctrl (Windows) or Command (Mac) to select multiple items.</small></div>
+    <details><summary>Add custom master alloys (optional)</summary><p>Enter a JSON object. Each alloy composition must total 100%.</p><textarea name="custom_alloys" rows="4" placeholder='{"Al-7Si": {"Al": 93, "Si": 7}}'>{{ form.get('custom_alloys','') }}</textarea></details>
+    <button class="submit" type="submit">Calculate melting charge <span>→</span></button>
+  </form>
+  {% if result %}
+  <section class="results" id="results"><div class="result-head"><div><span class="pill">CALCULATION COMPLETE</span><h2>Your melting charge</h2><p>{{ result.total_mass|round(3) }} g total · {{ result.solutions_count }} valid solution(s) found</p></div><div class="check">✓</div></div>
+    <h3>Required material quantities</h3><div class="table-wrap"><table><thead><tr><th>Material</th><th>Weight (g)</th><th>Charge (%)</th></tr></thead><tbody>{% for item in result.materials %}<tr><td>{{ item.name }}</td><td>{{ '%.3f'|format(item.weight) }}</td><td>{{ '%.3f'|format(item.percent) }}%</td></tr>{% endfor %}<tr class="total"><td>TOTAL CHARGE</td><td>{{ '%.3f'|format(result.materials|sum(attribute='weight')) }}</td><td>100%</td></tr></tbody></table></div>
+    <div class="result-grid"><div><h3>Actual final composition</h3>{% for item in result.actual %}<div class="composition"><span>{{ item.element }}</span><b>{{ '%.4f'|format(item.percent) }}%</b></div>{% endfor %}</div><div><h3>Target composition</h3>{% for item in result.target %}<div class="composition"><span>{{ item.element }}</span><b>{{ '%.4f'|format(item.percent) }}%</b></div>{% endfor %}</div></div>
+    <p class="note"><b>Important:</b> Oxidation and slag losses are not included. Actual impurity chemistry is not individually modelled. Verify material compositions before melting.</p>
+  </section>{% endif %}
+  <footer>Alloy Composition Control System <span>Python backend · HTML frontend · Flask</span></footer>
+</main>
+<script>
+function toggleManual(){const selected=document.querySelector('input[name="mode"]:checked');document.getElementById('manual').style.display=selected&&selected.value==='manual'?'block':'none';}
+toggleManual();
+</script>
+</body></html>
